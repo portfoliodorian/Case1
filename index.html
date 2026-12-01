@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendrier de l'Avent 🎄</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(ellipse at top, #1d3b2a 0%, #0c1a12 70%);
+    color: #fff;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 32px 16px 48px;
+    overflow-x: hidden;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(2rem, 6vw, 3.4rem);
+    color: #f6d77a;
+    text-shadow: 0 2px 12px rgba(246,215,122,.35);
+    text-align: center;
+  }
+  .sub { margin: 8px 0 28px; opacity: .8; text-align: center; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    width: min(760px, 100%);
+    perspective: 1200px;
+  }
+  @media (max-width: 600px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+  .cell { position: relative; aspect-ratio: 1; }
+
+  .inside {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    background: #fff8ec;
+    color: #8b1a1a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.2rem;
+    box-shadow: inset 0 0 12px rgba(0,0,0,.25);
+  }
+
+  .door {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: Georgia, serif;
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    font-weight: bold;
+    cursor: not-allowed;
+    transform-origin: left center;
+    transition: transform .9s cubic-bezier(.3,.7,.3,1);
+    border: 2px dashed rgba(255,255,255,.35);
+    backface-visibility: hidden;
+    user-select: none;
+  }
+  .c0 { background: linear-gradient(135deg, #b3202a, #7e1018); }
+  .c1 { background: linear-gradient(135deg, #1f6b3b, #114526); }
+  .c2 { background: linear-gradient(135deg, #c9952b, #8a6315); }
+  .c3 { background: linear-gradient(135deg, #2b4f8a, #182f57); }
+
+  .door.locked { filter: saturate(.6) brightness(.85); }
+  .door.locked:hover { animation: shake .35s; }
+  @keyframes shake {
+    25% { transform: translateX(-3px) rotate(-2deg); }
+    75% { transform: translateX(3px) rotate(2deg); }
+  }
+
+  .door.today {
+    cursor: pointer;
+    border: 2px solid #f6d77a;
+    box-shadow: 0 0 18px rgba(246,215,122,.7);
+    animation: glow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes glow { to { box-shadow: 0 0 32px rgba(246,215,122,1); } }
+  .door.open { transform: rotateY(-110deg); animation: none; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(120px);
+    background: rgba(0,0,0,.8); padding: 12px 20px; border-radius: 999px;
+    transition: transform .3s; font-size: .95rem;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Modal du cadeau */
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.65);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .4s;
+    padding: 16px; z-index: 10;
+  }
+  .modal.show { opacity: 1; pointer-events: auto; }
+  .card {
+    background: #fff8ec; color: #3a1010;
+    border-radius: 18px; padding: 32px 28px;
+    max-width: 420px; width: 100%; text-align: center;
+    border: 6px double #b3202a;
+    transform: scale(.7); transition: transform .5s cubic-bezier(.2,1.6,.4,1);
+  }
+  .modal.show .card { transform: scale(1); }
+  .card .emoji { font-size: 4rem; }
+  .card h2 { font-family: Georgia, serif; color: #b3202a; margin: 8px 0; font-size: 1.8rem; }
+  .card .gift {
+    margin: 16px 0; padding: 14px;
+    background: #b3202a; color: #fff;
+    border-radius: 10px; font-size: 1.3rem; font-weight: bold;
+  }
+  .card p { line-height: 1.5; }
+  .card button {
+    margin-top: 18px; padding: 10px 24px; border: 0; border-radius: 999px;
+    background: #1f6b3b; color: #fff; font-size: 1rem; cursor: pointer;
+  }
+
+  .snow { position: fixed; top: -10px; color: #fff; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+  <h1>🎄 Calendrier de l'Avent 🎄</h1>
+  <p class="sub">Une case par jour… et aujourd'hui, c'est la première !</p>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="modal" id="modal">
+    <div class="card">
+      <div class="emoji">🍦🎁</div>
+      <h2>Jour 1 – Surprise !</h2>
+      <div class="gift">Un dessert chez KFC 🍗</div>
+      <p>Glace, cookie, muffin… à toi de choisir ton dessert préféré.<br>Joyeux 1er décembre ! ✨</p>
+      <button id="close">Merci ! 🎅</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  // Ordre mélangé des cases, façon vrai calendrier
+  const order = [7,14,1,21,10,18,3,24,12,5,16,9,20,2,23,11,6,15,19,8,13,22,4,17];
+  const grid = document.getElementById('grid');
+  const toast = document.getElementById('toast');
+  const modal = document.getElementById('modal');
+  const inside = ['⭐','🎅','❄️','🦌','🍪','🔔','🕯️','🧦'];
+  let toastTimer;
+
+  order.forEach((day, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.innerHTML = `<div class="inside">${day === 1 ? '🍦' : inside[i % inside.length]}</div>`;
+    const door = document.createElement('div');
+    door.className = `door c${i % 4} ` + (day === 1 ? 'today' : 'locked');
+    door.textContent = day;
+    door.addEventListener('click', () => {
+      if (day === 1) {
+        door.classList.add('open');
+        setTimeout(() => modal.classList.add('show'), 700);
+        letItSnow();
+      } else {
+        toast.textContent = `🔒 Patience ! Cette case s'ouvre le ${day} décembre.`;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+      }
+    });
+    cell.appendChild(door);
+    grid.appendChild(cell);
+  });
+
+  document.getElementById('close').onclick = () => modal.classList.remove('show');
+  modal.onclick = e => { if (e.target === modal) modal.classList.remove('show'); };
+
+  function flake() {
+    const s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = Math.random() < .5 ? '❄' : '•';
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (8 + Math.random() * 16) + 'px';
+    s.style.opacity = .4 + Math.random() * .6;
+    s.style.animationDuration = (5 + Math.random() * 7) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 13000);
+  }
+  setInterval(flake, 350);
+  function letItSnow() { for (let i = 0; i < 40; i++) setTimeout(flake, i * 40); }
+</script>
+</body>
+</html>
