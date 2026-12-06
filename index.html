@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Calendrier de l'Avent 🎄</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(ellipse at top, #1d3b2a 0%, #0c1a12 70%);
+    color: #fff;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 32px 16px 48px;
+    overflow-x: hidden;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(2rem, 6vw, 3.4rem);
+    color: #f6d77a;
+    text-shadow: 0 2px 12px rgba(246,215,122,.35);
+    text-align: center;
+  }
+  .sub { margin: 8px 0 28px; opacity: .8; text-align: center; }
+  .hidden { display: none !important; }
+
+  /* Écran mot de passe */
+  .lock {
+    margin-top: 6vh;
+    background: rgba(255,248,236,.06);
+    border: 2px dashed rgba(246,215,122,.4);
+    border-radius: 18px;
+    padding: 28px 24px;
+    width: min(380px, 100%);
+    text-align: center;
+  }
+  .lock .big { font-size: 3rem; margin-bottom: 8px; }
+  .lock p { opacity: .85; margin-bottom: 16px; line-height: 1.4; }
+  .lock input[type=password] {
+    width: 100%; padding: 12px 14px; border-radius: 999px;
+    border: 2px solid #f6d77a; background: #fff8ec; color: #3a1010;
+    font-size: 1rem; text-align: center; outline: none;
+  }
+  .lock button {
+    margin-top: 14px; padding: 11px 26px; border: 0; border-radius: 999px;
+    background: #b3202a; color: #fff; font-size: 1rem; cursor: pointer;
+  }
+  .lock button:disabled { opacity: .6; cursor: wait; }
+  .lock label { display: block; margin-top: 12px; font-size: .9rem; opacity: .8; cursor: pointer; }
+  .lock .err { color: #ff9b9b; margin-top: 12px; min-height: 1.2em; font-size: .95rem; }
+  .lock.shake { animation: shake .35s; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    width: min(760px, 100%);
+    perspective: 1200px;
+  }
+  @media (max-width: 600px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+  .cell { position: relative; aspect-ratio: 1; }
+
+  .inside {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    background: #fff8ec;
+    color: #8b1a1a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(1.6rem, 5vw, 2.2rem);
+    box-shadow: inset 0 0 12px rgba(0,0,0,.25);
+    cursor: pointer;
+  }
+
+  .door {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: Georgia, serif;
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    font-weight: bold;
+    cursor: not-allowed;
+    transform-origin: left center;
+    transition: transform .9s cubic-bezier(.3,.7,.3,1);
+    border: 2px dashed rgba(255,255,255,.35);
+    backface-visibility: hidden;
+    user-select: none;
+  }
+  .c0 { background: linear-gradient(135deg, #b3202a, #7e1018); }
+  .c1 { background: linear-gradient(135deg, #1f6b3b, #114526); }
+  .c2 { background: linear-gradient(135deg, #c9952b, #8a6315); }
+  .c3 { background: linear-gradient(135deg, #2b4f8a, #182f57); }
+
+  .door.locked { filter: saturate(.6) brightness(.85); }
+  .door.locked:hover { animation: shake .35s; }
+  @keyframes shake {
+    25% { transform: translateX(-3px) rotate(-2deg); }
+    75% { transform: translateX(3px) rotate(2deg); }
+  }
+
+  .door.available { cursor: pointer; border: 2px solid rgba(246,215,122,.7); }
+  .door.today {
+    cursor: pointer;
+    border: 2px solid #f6d77a;
+    box-shadow: 0 0 18px rgba(246,215,122,.7);
+    animation: glow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes glow { to { box-shadow: 0 0 32px rgba(246,215,122,1); } }
+  .door.open { transform: rotateY(-110deg); animation: none; pointer-events: none; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(120px);
+    background: rgba(0,0,0,.8); padding: 12px 20px; border-radius: 999px;
+    transition: transform .3s; font-size: .95rem; text-align: center;
+    max-width: 92vw; z-index: 20;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Modal du cadeau */
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.65);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .4s;
+    padding: 16px; z-index: 10;
+  }
+  .modal.show { opacity: 1; pointer-events: auto; }
+  .card {
+    background: #fff8ec; color: #3a1010;
+    border-radius: 18px; padding: 32px 28px;
+    max-width: 440px; width: 100%; text-align: center;
+    border: 6px double #b3202a;
+    max-height: 90vh; overflow-y: auto;
+    transform: scale(.7); transition: transform .5s cubic-bezier(.2,1.6,.4,1);
+  }
+  .modal.show .card { transform: scale(1); }
+  .card .emoji { font-size: 4rem; }
+  .card h2 { font-family: Georgia, serif; color: #b3202a; margin: 8px 0; font-size: 1.7rem; }
+  .card .gift {
+    margin: 16px 0; padding: 14px;
+    background: #b3202a; color: #fff;
+    border-radius: 10px; font-size: 1.25rem; font-weight: bold;
+  }
+  .card p { line-height: 1.5; white-space: pre-line; }
+  .card .letter {
+    margin: 16px 0 4px; padding: 22px 20px;
+    text-align: left;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.05rem; line-height: 28px;
+    white-space: pre-line;
+    background:
+      repeating-linear-gradient(transparent 0 27px, rgba(179,32,42,.12) 27px 28px),
+      #fffdf7;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  }
+  .card button {
+    margin-top: 18px; padding: 10px 24px; border: 0; border-radius: 999px;
+    background: #1f6b3b; color: #fff; font-size: 1rem; cursor: pointer;
+  }
+
+  .snow { position: fixed; top: -10px; color: #fff; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+  <h1>🎄 Calendrier de l'Avent 🎄</h1>
+  <p class="sub" id="sub">Une surprise par jour, rien que pour toi…</p>
+
+  <form class="lock" id="lock" autocomplete="on">
+    <div class="big">🔐</div>
+    <p>Ce calendrier est secret.<br>Entre le mot de passe pour l'ouvrir.</p>
+    <input type="text" name="username" value="calendrier" autocomplete="username" hidden>
+    <input type="password" id="pw" autocomplete="current-password" placeholder="Mot de passe" required>
+    <label><input type="checkbox" id="remember" checked> Se souvenir de moi sur cet appareil</label>
+    <button type="submit" id="unlockBtn">Ouvrir 🎁</button>
+    <div class="err" id="err"></div>
+  </form>
+
+  <div class="grid hidden" id="grid"></div>
+
+  <div class="modal" id="modal">
+    <div class="card">
+      <div class="emoji" id="mEmoji"></div>
+      <h2 id="mTitle"></h2>
+      <div class="gift" id="mGift"></div>
+      <div class="letter" id="mLetter"></div>
+      <p id="mMsg"></p>
+      <button id="close">Merci ! 🎅</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  const PAYLOAD = {"salt":"Ky78YRI5wBq2z3nwligD4Q==","iv":"I3sCRdkD//OXRZ5q","ct":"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","it":250000};
+  const TEST_MODE = false;
+  const ANNEE = 2026;
+
+  const KEY_PW = 'avent-' + ANNEE + '-pw';
+  const KEY_OPEN = 'avent-' + ANNEE + '-ouvertes';
+
+  // Ordre mélangé des cases, façon vrai calendrier
+  const order = [7,14,1,21,10,18,3,24,12,5,16,9,20,2,23,11,6,15,19,8,13,22,4,17];
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid'), toast = $('toast'), modal = $('modal');
+  let toastTimer, DAYS = null;
+
+  // ---------- stockage (protégé si le navigateur le bloque) ----------
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function openedDays() {
+    try { return new Set(JSON.parse(store.get(KEY_OPEN) || '[]')); } catch (e) { return new Set(); }
+  }
+  function markOpened(day) {
+    const s = openedDays(); s.add(day);
+    store.set(KEY_OPEN, JSON.stringify([...s]));
+  }
+
+  // ---------- dates ----------
+  function now() { return TEST_MODE ? new Date(ANNEE, 11, 31, 12) : new Date(); }
+  function isUnlocked(day) { return now() >= new Date(ANNEE, 11, day); }
+  function isToday(day) {
+    const n = now();
+    return n.getFullYear() === ANNEE && n.getMonth() === 11 && n.getDate() === day;
+  }
+
+  // ---------- déchiffrement ----------
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function decrypt(password) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64(PAYLOAD.salt), iterations: PAYLOAD.it, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(PAYLOAD.iv) }, key, b64(PAYLOAD.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  async function tryUnlock(password, silent) {
+    const btn = $('unlockBtn');
+    btn.disabled = true; btn.textContent = 'Ouverture…';
+    try {
+      if (!window.crypto || !crypto.subtle) throw new Error('nocrypto');
+      DAYS = await decrypt(password);
+      if ($('remember').checked) store.set(KEY_PW, password); else store.del(KEY_PW);
+      $('lock').classList.add('hidden');
+      buildCalendar();
+      return true;
+    } catch (e) {
+      if (!silent) {
+        $('err').textContent = e.message === 'nocrypto'
+          ? "Ce navigateur ne peut pas ouvrir le calendrier 😕"
+          : "Mauvais mot de passe… essaie encore 😉";
+        $('lock').classList.remove('shake'); void $('lock').offsetWidth; $('lock').classList.add('shake');
+      } else {
+        store.del(KEY_PW);
+      }
+      return false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Ouvrir 🎁';
+    }
+  }
+
+  $('lock').addEventListener('submit', e => { e.preventDefault(); tryUnlock($('pw').value, false); });
+
+  // ---------- calendrier ----------
+  function buildCalendar() {
+    const n = now();
+    const inDecember = n.getFullYear() === ANNEE && n.getMonth() === 11;
+    $('sub').textContent = TEST_MODE
+      ? '🧪 Version test : toutes les cases sont ouvertes'
+      : inDecember && n.getDate() <= 24
+        ? `Une case par jour… aujourd'hui, c'est le ${n.getDate()} !`
+        : 'Une surprise par jour, rien que pour toi…';
+
+    const opened = openedDays();
+    grid.innerHTML = '';
+    order.forEach((day, i) => {
+      const data = DAYS[day - 1] || {};
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+
+      const inside = document.createElement('div');
+      inside.className = 'inside';
+      inside.textContent = data.emoji || '🎁';
+      inside.addEventListener('click', () => showGift(day));
+      cell.appendChild(inside);
+
+      const door = document.createElement('div');
+      const unlocked = isUnlocked(day);
+      let state = !unlocked ? 'locked' : isToday(day) ? 'today' : 'available';
+      if (unlocked && opened.has(day)) state = 'open';
+      door.className = `door c${i % 4} ${state}`;
+      door.textContent = day;
+
+      door.addEventListener('click', () => {
+        if (isUnlocked(day)) {
+          door.classList.remove('today', 'available');
+          door.classList.add('open');
+          markOpened(day);
+          setTimeout(() => showGift(day), 700);
+          letItSnow();
+        } else {
+          showToast(`🔒 Patience ! Cette case s'ouvre le ${day} décembre.`);
+        }
+      });
+      cell.appendChild(door);
+      grid.appendChild(cell);
+    });
+    grid.classList.remove('hidden');
+  }
+
+  function showGift(day) {
+    if (!isUnlocked(day)) return;
+    const d = DAYS[day - 1] || {};
+    $('mEmoji').textContent = d.emoji || '🎁';
+    $('mTitle').textContent = `Jour ${day}` + (d.titre ? ` – ${d.titre}` : '');
+    const hasLetter = !!(d.lettre && d.lettre.trim());
+    $('mLetter').textContent = d.lettre || '';
+    $('mLetter').classList.toggle('hidden', !hasLetter);
+    $('mGift').textContent = d.cadeau || '';
+    $('mGift').classList.toggle('hidden', !d.cadeau);
+    $('mMsg').textContent = d.message || '';
+    $('mMsg').classList.toggle('hidden', !d.message);
+    modal.querySelector('.card').scrollTop = 0;
+    modal.classList.add('show');
+  }
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  $('close').onclick = () => modal.classList.remove('show');
+  modal.onclick = e => { if (e.target === modal) modal.classList.remove('show'); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('show'); });
+
+  // ---------- neige ----------
+  function flake() {
+    const s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = Math.random() < .5 ? '❄' : '•';
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (8 + Math.random() * 16) + 'px';
+    s.style.opacity = .4 + Math.random() * .6;
+    s.style.animationDuration = (5 + Math.random() * 7) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 13000);
+  }
+  setInterval(flake, 350);
+  function letItSnow() { for (let i = 0; i < 40; i++) setTimeout(flake, i * 40); }
+
+  // ---------- démarrage ----------
+  if (!PAYLOAD) {
+    $('err').textContent = "Ce calendrier n'a pas encore été préparé.";
+  } else {
+    const saved = store.get(KEY_PW);
+    if (saved) tryUnlock(saved, true);
+  }
+</script>
+</body>
+</html>
